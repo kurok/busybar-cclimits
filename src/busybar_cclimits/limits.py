@@ -25,7 +25,9 @@ from pathlib import Path
 from typing import Any
 
 FEED_ENV = "BUSYBAR_CCLIMITS_FEED"
-WINDOWS = ("five_hour", "seven_day", "spend_limit")
+NATIVE_WINDOWS = ("five_hour", "seven_day")
+WINDOWS = (*NATIVE_WINDOWS, "spend_limit")
+STATUSLINE_WINDOWS = "statusline_rate_limits"
 # Kept from each window; the rest of the status line input never reaches the file.
 FIELDS = ("used_percentage", "resets_at", "used_usd", "limit_usd", "period")
 # A status line that runs every few seconds rewrites the file this often at
@@ -139,6 +141,8 @@ def merge(stored: dict[str, Any], status: Any, now: float, *, seen: bool = True)
     )
     before = {name: window.get("used_percentage") for name, window in limits.items()}
     updated_at = stored.get("updated_at")
+    statusline = stored.get(STATUSLINE_WINDOWS)
+    statusline = dict(statusline) if isinstance(statusline, dict) else {}
     incoming = status.get("rate_limits") if isinstance(status, dict) else None
     if isinstance(incoming, dict):
         for name, raw in incoming.items():
@@ -149,6 +153,11 @@ def merge(stored: dict[str, Any], status: Any, now: float, *, seen: bool = True)
             same_period = old.get("resets_at") == new.get("resets_at")
             limits[name] = {**old, **new} if same_period else new
             updated_at = now
+            if seen and name in NATIVE_WINDOWS:
+                # API writes share this file, but only the hook can update these windows.
+                statusline[name] = {
+                    key: new[key] for key in ("used_percentage", "resets_at") if key in new
+                }
     after = {name: window.get("used_percentage") for name, window in limits.items()}
     changed_at = stored.get("changed_at")
     if before and after != before:
@@ -159,6 +168,7 @@ def merge(stored: dict[str, Any], status: Any, now: float, *, seen: bool = True)
         "updated_at": updated_at,
         "changed_at": changed_at,
         "rate_limits": limits,
+        STATUSLINE_WINDOWS: statusline,
     }
 
 
@@ -196,7 +206,9 @@ def record(path: Path, status: Any, now: float, *, seen: bool = True) -> bool:
     new = merge(stored, status, now, seen=seen)
     # The times move on with every input; only the limits themselves are worth
     # a write each time, the times every SEEN_EVERY seconds.
-    same = stored.get("version") == VERSION and new["rate_limits"] == stored.get("rate_limits")
+    same = stored.get("version") == VERSION and all(
+        new[key] == stored.get(key) for key in ("rate_limits", STATUSLINE_WINDOWS)
+    )
     last = _number(stored.get("seen_at" if seen else "updated_at"))
     if same and last is not None and 0 <= now - last < SEEN_EVERY:
         return False

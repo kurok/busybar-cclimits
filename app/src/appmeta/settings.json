@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "version": 1,
+  "fields": {
+    "endpoint": {
+      "type": "string",
+      "label": "Companion URL",
+      "description": "Trusted LAN, e.g. http://192.168.1.42:8766/v1/limits. Leave blank with the token to see the demo.",
+      "default": "",
+      "max_length": 64
+    },
+    "companion_token": {
+      "type": "string",
+      "label": "Companion token",
+      "description": "The separate 43-character token generated for the Python companion.",
+      "default": "",
+      "max_length": 43,
+      "sensitive": true
+    }
+  }
+}

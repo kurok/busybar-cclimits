@@ -11,6 +11,59 @@ red from 90%. The countdown ticks on
 the bar itself; once a window resets the bar empties and the time reads `--`
 until Claude Code starts a new one.
 
+## Native BUSY Bar app
+
+Open **Claude Code Limits** from the Apps menu to see both usage bars and a
+reset countdown. With the companion settings blank, the app shows synthetic
+values labeled **DEMO** and runs without a computer. Press Back to exit.
+
+If you’re installing from source, use Node.js 24 to build and install the app
+on a BUSY Bar connected by USB. You can also upload the `.tgz` from `app/dist/`
+through the bar’s local web interface.
+
+```sh
+cd app
+npm ci
+npm run build
+npm run app:install
+npm run app:run
+```
+
+For live usage, put your BUSY Bar and the computer running Claude Code on the
+same trusted Wi-Fi network. Use the version of the Python tool from GitHub
+`main` that includes the `companion` command.
+
+```sh
+uv tool install --force 'git+https://github.com/kurok/busybar-cclimits.git@main'
+busybar-cclimits hook install
+export BUSYBAR_CCLIMITS_COMPANION_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+busybar-cclimits companion --bind 192.168.1.42
+```
+
+Replace `192.168.1.42` with the computer’s private IPv4 address. Use the same
+`BUSYBAR_CCLIMITS_COMPANION_TOKEN` for future runs, or update the app settings
+when you regenerate it. The companion serves only the two usage percentages
+and their reset times from Claude Code’s statusline. It runs in the foreground.
+
+Open **Apps → Claude Code Limits** in the bar’s local web interface and enter:
+
+- **Companion URL** — `http://192.168.1.42:8766/v1/limits`, using the computer’s IP.
+- **Companion token** — the token you generated. To copy it from the terminal,
+  run `printf '%s\n' "$BUSYBAR_CCLIMITS_COMPANION_TOKEN"`.
+
+Restart the app after saving. Use Claude Code to populate the feed. If the app
+shows **No usage**, wait for a Claude Code response in a session that reports
+rate limits. If it shows **Offline**, check that the companion is still running
+and reachable over Wi-Fi. Clear both settings to return to the demo.
+
+The token and usage travel over local HTTP. Keep the companion on a trusted
+network and leave the port closed to the internet. See the [privacy policy](PRIVACY.md).
+
+## Python service
+
+The existing Python service can also draw usage directly over USB, LAN or BUSY
+Cloud. The rest of this guide covers that service.
+
 ## Where the numbers come from
 
 By default (`[source] kind = "api"`) the service asks Anthropic's usage
@@ -135,6 +188,7 @@ windows the rows show - up to three, of `five_hour`, `seven_day`,
 | `usage [--json]` | ask Anthropic's usage endpoint once and list the limits your account reports |
 | `init --cloud` / `init --host ADDR` | write the config |
 | `status [--json]` | the limits, the source and the service |
+| `companion --bind ADDR [--port PORT]` | serve the statusline’s 5-hour and weekly usage to the native app over a trusted LAN |
 | `statusline [--then CMD]` | for `kind = "statusline"`: the status line command, which stores the limits, then runs `CMD` or prints `5h 42% (1h17) · week 18% (3d4h)` |
 | `hook install` / `hook uninstall` | for `kind = "statusline"`: put it in Claude Code's settings, or take it out and restore your own (`--dry-run` shows the change) |
 | `test`, `demo` | sample limits on the bar |
