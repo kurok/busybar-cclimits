@@ -409,6 +409,11 @@ def _parser() -> argparse.ArgumentParser:
     hook.add_argument("--settings", help="the settings file (default: ~/.claude/settings.json)")
     hook.add_argument("--dry-run", action="store_true", help="show the change, write nothing")
 
+    companion = commands.add_parser("companion", help="serve status line usage to the native app")
+    companion.add_argument("--bind", required=True, help="the computer's trusted LAN IPv4 address")
+    companion.add_argument("--port", type=int, default=8766, help="listen port (default: 8766)")
+    companion.add_argument("--feed", help="override the status line feed file")
+
     init = commands.add_parser("init", help="write the config")
     init.add_argument("--host", help="the bar's address on your network, or 10.0.4.20 over USB")
     init.add_argument("--cloud", action="store_true", help="reach the bar through BUSY Cloud")
@@ -505,6 +510,16 @@ def main(argv: list[str] | None = None, program: list[str] | None = None) -> int
                 print(FIRST_STEPS)
                 return 0
             return status_report(path, as_json=False)
+        if args.command == "companion":
+            from .companion import ROUTE, TOKEN_ENV, companion_server
+
+            feed_path = Path(args.feed).expanduser() if args.feed else limits.default_feed()
+            with companion_server(
+                args.bind, args.port, feed_path, os.environ.get(TOKEN_ENV, "")
+            ) as server:
+                print(f"Serving http://{args.bind}:{server.server_port}{ROUTE}", flush=True)
+                server.serve_forever()
+            return 0
         if args.command == "usage":
             return asyncio.run(cmd_usage(args.json))
         if args.command == "status":
